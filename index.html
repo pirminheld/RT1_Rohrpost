@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rohrpost · FTS RT1</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="index.html"><img src="FTS_logo.png" alt="Staatliche Feintechnikschule"><span>REGELUNGSTECHNIK<b>RT1 · Rohrpost</b></span></a>
+<div class="actions"><button id="qrBtn">QR-Code / Link</button><button id="beam" aria-pressed="false">Beameransicht</button></div></header>
+<main>
+<div class="intro"><div><p class="eyebrow">SIMULATION · HÖHENREGELUNG</p><h1>Wie reagiert das Target?</h1></div>
+<button id="help">Versuchsauftrag &amp; Hinweise</button></div>
+<div class="bar card"><div class="actions"><button id="play" class="primary">▶ Start</button><button id="reset">Zurücksetzen</button><select id="speed" aria-label="Zeitfaktor"><option value=".5">0,5× Zeit</option><option value="1" selected>1× Zeit</option><option value="2">2× Zeit</option><option value="5">5× Zeit</option></select></div>
+<span id="status" role="status"></span><strong id="clock">0,0 s</strong></div>
+<div class="desk">
+<article class="card rig">
+<div class="card-top"><h2>Schweberohr</h2><span>Modell</span></div>
+<svg viewBox="0 0 310 420" role="img" aria-label="Schwebender Probenträger in einem transparenten Rohr mit Laser, Ventil und aufsteigendem Luftstrom">
+<defs>
+<linearGradient id="glass"><stop stop-color="#86abba"/><stop offset=".08" stop-color="#d5e9f1"/><stop offset=".25" stop-color="#fcffff"/><stop offset=".65" stop-color="#ecf7f9"/><stop offset="1" stop-color="#a4c4d2"/></linearGradient>
+<linearGradient id="metal"><stop stop-color="#416172"/><stop offset=".3" stop-color="#b6cdd6"/><stop offset=".65" stop-color="#7393a1"/><stop offset="1" stop-color="#315366"/></linearGradient>
+<linearGradient id="copper"><stop stop-color="#9d4713"/><stop offset=".3" stop-color="#ffbf64"/><stop offset=".68" stop-color="#eb9033"/><stop offset="1" stop-color="#a84916"/></linearGradient>
+<clipPath id="inner"><rect x="107" y="35" width="70" height="305"/></clipPath>
+</defs>
+<rect x="98" y="23" width="88" height="325" rx="8" fill="url(#glass)" stroke="#6b909e" stroke-width="2"/>
+<path d="M142 340V383H24" stroke="#446373" stroke-width="22" stroke-linejoin="round" fill="none"/>
+<path d="M142 340V383H24" stroke="#d6e8ed" stroke-width="15" stroke-linejoin="round" fill="none"/>
+<g fill="url(#metal)" stroke="#456675"><rect x="92" y="22" width="100" height="12" rx="3"/><rect x="92" y="335" width="100" height="12" rx="3"/></g>
+<g id="ticks"></g><text x="78" y="17" text-anchor="end">mm</text>
+<path id="goal" stroke="#2c60b0" stroke-dasharray="5 3" stroke-width="2"/>
+<g clip-path="url(#inner)" id="air" fill="none" stroke="#008b92" stroke-width="2.4" stroke-linecap="round"></g>
+<path id="laser" stroke="#d35457" stroke-width="2" stroke-dasharray="6 3"/>
+<g id="capsule">
+<rect x="109" y="-25" width="66" height="26" rx="6" fill="url(#copper)" stroke="#974815"/>
+<rect x="109" y="-20" width="66" height="4" fill="#844218"/><rect x="109" y="-5" width="66" height="4" fill="#844218"/>
+<path d="M177 -12h21" stroke="#a45e06"/><text x="204" y="-8" class="y">Target</text>
+</g>
+<path id="reading" stroke="#087f7c" stroke-width="2"/>
+<rect x="111" y="325" width="62" height="14" rx="3" fill="#173241"/><circle cx="142" cy="327" r="4" fill="#ff7880"/>
+<path d="M174 331H215" stroke="#415765"/><text x="221" y="335">Laser</text>
+<path d="M186 92H227" stroke="#415765"/><text x="232" y="96">Rohr</text>
+<path d="M31 383h99l12 -1v-25" stroke="#118c9c" stroke-width="4" fill="none" stroke-dasharray="7 6" id="stream"/>
+<path d="M60 368l37 30v-30l-37 30zM78.5 383v-25m-11 0h22" stroke="#975414" stroke-width="2.5" fill="#ffe1ae"/>
+<text x="78" y="414" text-anchor="middle">Ventil</text><text x="170" y="389" class="x">Luftstrom ↑</text>
+</svg>
+<div class="reading"><span>Schwebehöhe h</span><strong class="x" id="height"></strong></div>
+</article>
+<article class="card controls">
+<h2>Betriebsart</h2><div class="switch"><button id="hand" aria-pressed="true">Hand</button><button id="auto" aria-pressed="false">Automatik</button></div>
+<div id="manual">
+<label for="valve">Ventilspannung u</label><output class="y" id="volts"></output>
+<input id="valve" type="range" min="3250" max="3400" step="1" value="3325">
+<div class="ends"><span>3,250 V</span><span>3,400 V</span></div>
+<div class="adjust"><button id="less">− 0,010 V</button><button id="more">+ 0,010 V</button></div>
+<button id="zero">Auf Ausgangswert</button>
+</div>
+<div id="automatic" hidden>
+<label for="set">Sollhöhe w</label><output id="want" class="w"></output>
+<input id="set" type="range" min="100" max="1900" step="10" value="600">
+<div class="ends"><span>100 mm</span><span>1 900 mm</span></div>
+<p class="hint">Der P-Regler vergleicht Soll- und Isthöhe und verändert die Ventilspannung. Beim Umschalten übernimmt er die aktuelle Höhe innerhalb des Sollbereichs.</p>
+</div>
+<div class="signals"><div>DAC0 · Stellbefehl <b id="dac" class="y"></b></div><div>AIN0 · Sensorsignal <b id="ain" class="x"></b></div></div>
+<p id="info"></p>
+</article>
+<article class="card plots">
+<div class="card-top"><h2>Messkurven</h2><select id="unit" aria-label="Anzeige der oberen Kurve"><option value="h">Höhe · mm</option><option value="v">AIN0 · V</option></select></div>
+<div class="legend"><b class="x" id="legend">Schwebehöhe h in mm</b><b class="w" id="goalKey" hidden>┄ Sollhöhe</b></div>
+<svg id="upper" viewBox="0 0 520 176" role="img" aria-label="Zeitverlauf des Ausgangs"></svg>
+<div class="legend"><b class="y">Ventilspannung u in V · DAC0</b></div>
+<svg id="lower" viewBox="0 0 520 140" role="img" aria-label="Zeitverlauf des Stellbefehls"></svg>
+<div id="cursor"></div>
+<div class="actions"><button id="mark">Zeitpunkt markieren</button><button id="export">CSV speichern</button></div>
+</article></div>
+<details class="card"><summary>Modell und Grenzen</summary>
+<p>Die Simulation veranschaulicht ein leichtes Target nahe einem schwebenden Ausgangszustand. Ihre Parameter sind an zwei geregelte Messfahrten mit P-Regler angelehnt. Für den offenen Versuch liegt keine eigene Messreihe zur Bestätigung vor. Prüfen Sie Ihre Vermutungen am realen Aufbau.</p>
+<p>Das Modell verwendet eine vereinfachte Bewegung mit Trägheit, eine lineare Höhenanzeige und einen begrenzten Stellbereich. Druckschwankungen, Reibung an der Wand und Messrauschen sind nicht nachgebildet. An den Rohrenden ist die Bewegung begrenzt. Die Skala reicht von 1,105 V bei 0 mm bis 4,041 V bei 2 000 mm.</p>
+<p>Die Seite steuert keine Hardware. Die simulierten Spannungen sind keine Einstellvorgaben für die Anlage.</p></details>
+<footer><span>FTS · Regelungstechnik 1 · Rohrpost</span><a href="impressum.html">Impressum / Rechtliches</a></footer>
+</main>
+<dialog id="guide"><button class="dismiss">Schließen ×</button><h2>Untersuchen Sie die Rohrpost</h2>
+<p>Planen Sie zu zweit einen Versuch. Eine Person bedient das Modell, die andere beobachtet und protokolliert. Tauschen Sie beim zweiten Durchgang die Rollen.</p>
+<ol><li>Legen Sie fest, welche Größe Sie verändern und welche Sie beobachten. Wählen Sie eine geeignete Betriebsart.</li><li>Starten Sie die Simulation und prüfen Sie Ihre Vermutung. Markieren Sie wichtige Zeitpunkte. Halten Sie das Diagramm mit „Pause“ an.</li><li>Skizzieren Sie die beiden Verläufe auf derselben Zeitachse. Vergleichen Sie die Beobachtung mit <a href="https://pirminheld.github.io/RT1_Wasserbehaelter/" target="_blank" rel="noopener">Tank A und Tank B</a>.</li><li>Was müsste die reale Anlage zeigen, damit Sie Ihre Zuordnung ändern?</li></ol>
+<details><summary>Hinweis 1 · Betriebsart</summary>Wer verändert in jeder Betriebsart die Ventilspannung? Wie vermeiden Sie einen automatischen Eingriff?</details>
+<details><summary>Hinweis 2 · Versuchsablauf</summary>Zeichnen Sie zuerst einen ruhigen Abschnitt auf. Ändern Sie die Spannung um wenige Schritte. Stellen Sie sie nach einigen Sekunden wieder zurück. Beobachten Sie auch danach weiter.</details>
+<details><summary>Hinweis 3 · Vergleich</summary>Betrachten Sie die Steigung während der Änderung und die Höhe nach der Rückkehr. Vergleichen Sie jeweils mit dem Anfang. Vermeiden Sie die Rohrenden.</details></dialog>
+<dialog id="qr"><button class="dismiss">Schließen ×</button><h2>Simulation öffnen</h2><img class="qr-image" src="QR_Code.png" alt="QR-Code zur Rohrpost"><a class="qr-link" href="https://pirminheld.github.io/RT1_Rohrpost/">pirminheld.github.io/RT1_Rohrpost/</a></dialog>
+<script src="app.js"></script></body></html>
