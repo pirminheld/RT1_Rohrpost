@@ -78,15 +78,25 @@ function start(){
   notice('Kein Zugang','Scanne den aktuellen QR-Code deiner Lehrkraft. Du kannst dann die Messkurven anhalten und als Bild sichern.');
   el('values').textContent='Für diesen Versuch ist ein QR-Code erforderlich.';return;
  }
- const client=new Ably.Realtime({token,autoConnect:false,logLevel:0});
- function lost(){
-   online=false;
-   if(state)draw();else notice('Keine Verbindung','Internetverbindung und aktuellen QR-Code prüfen.');
- }
- client.connection.on('failed',lost);client.connection.on('disconnected',lost);
- client.channels.get(channel).subscribe('werte',receive).catch(lost);
- client.connect();
- setInterval(()=>{if(received&&online&&Date.now()-received>7000)lost()},1000);
+ let clientId='rt1-'+crypto.randomUUID();
+ try{
+  const k='rt1-rohrpost-viewer';
+  clientId=localStorage.getItem(k)||clientId;
+  localStorage.setItem(k,clientId);
+ }catch{}
+ const query=new URLSearchParams({v:'1.1',accessToken:token,channels:channel,clientId});
+ const stream=new EventSource('https://main.realtime.ably.net/sse?'+query);
+ stream.onmessage=event=>{
+  const msg=JSON.parse(event.data);
+  if(msg.name==='werte')receive(msg);
+ };
+ stream.onerror=()=>{
+  online=false;
+  if(state)draw();else notice('Keine Verbindung','Internetverbindung und aktuellen QR-Code prüfen.');
+ };
+ window.addEventListener('pagehide',()=>stream.close());
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ setInterval(()=>{if(received&&online&&Date.now()-received>7000)stream.onerror()},1000);
  setTimeout(()=>{if(!received)notice('Keine Messdaten','Freigabe und Internetverbindung prüfen. Bei abgelaufenem Zugang den neuen QR-Code scannen.')},10000);
 }
 start();
