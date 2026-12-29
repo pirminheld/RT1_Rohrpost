@@ -1,0 +1,92 @@
+function paintStep(c){
+ const w=c.getBoundingClientRect().width;if(!w)return;const d=devicePixelRatio||1;c.width=w*d;c.height=330*d;const x=c.getContext('2d');x.scale(d,d);x.clearRect(0,0,w,330);x.font=(w>700?'bold 14px':'11px')+' Segoe UI';
+ const s=state?.step_test;if(!s?.samples?.length){x.fillStyle='#6c8587';x.fillText('Noch keine Messkurve.',20,35);return;}
+ const edge=s.edge??s.baseline,tmin=-edge,tmax=Math.max(s.duration,s.samples.at(-1).t-edge),left=58,right=w-15,px=t=>left+(t-tmin)/(tmax-tmin)*(right-left);
+ function plot(key,top,bottom,color,label){const values=s.samples.map(p=>p[key]);let lo=values.reduce((a,b)=>Math.min(a,b)),hi=values.reduce((a,b)=>Math.max(a,b)),pad=Math.max(.02,(hi-lo)*.18);lo-=pad;hi+=pad;const py=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+ x.fillStyle='#537575';x.fillText(label,left,top-9);for(let j=0;j<=4;j++){const v=lo+(hi-lo)*j/4,y=py(v);x.strokeStyle='#e1e9e6';x.setLineDash([]);x.beginPath();x.moveTo(left,y);x.lineTo(right,y);x.stroke();x.fillText(v.toFixed(3),3,y+4);}
+ x.save();x.beginPath();x.rect(left,top,right-left,bottom-top);x.clip();x.strokeStyle=color;x.lineWidth=2;x.beginPath();s.samples.forEach((p,i)=>{const xx=px(p.t-edge),yy=py(p[key]);if(i===0)x.moveTo(xx,yy);else if(key==='u'){x.lineTo(xx,py(s.samples[i-1].u));x.lineTo(xx,yy);}else x.lineTo(xx,yy);});x.stroke();
+ x.restore();
+ if(s.returned!=null){
+  const at=px(s.returned-edge);
+  x.strokeStyle='#426495';x.setLineDash([4,3]);x.beginPath();x.moveTo(at,top);x.lineTo(at,bottom);x.stroke();
+  if(key==='y'){x.fillStyle='#426495';const label='Rückkehr '+(s.returned-edge).toFixed(1)+' s';x.fillText(label,Math.max(left,at-x.measureText(label).width-5),top+13);}
+ }
+ x.strokeStyle='#bd8336';x.setLineDash([3,4]);x.beginPath();x.moveTo(px(0),top);x.lineTo(px(0),bottom);x.stroke();x.setLineDash([]);
+ }plot('y',30,195,'#137e6b','AIN0 / V · gemessene Antwort');plot('u',235,302,'#bc8339','DAC0 / V · ausgegebener Befehl');
+ x.fillStyle='#65807c';
+
+  const ideal=(tmax-tmin)/Math.max(3,Math.floor((right-left)/88));
+  const unit=Math.pow(10,Math.floor(Math.log10(ideal)));
+  const interval=unit*[1,2,2.5,5,10].find(v=>v*unit>=ideal);
+  x.textAlign='center';
+  for(let i=Math.ceil(tmin/interval);i<=Math.floor(tmax/interval);i++){
+   const t=i*interval,label=Number(t.toFixed(3))+' s';
+   x.fillText(label,Math.min(w-x.measureText(label).width/2-3,px(t)),322);
+  }
+  }
+const el=id=>document.getElementById(id);
+let state=null,held=false,online=false;
+const voltage=v=>Number.isFinite(v)?v.toFixed(3).replace('.',',')+' V':'–';
+function draw(){
+ if(!state)return;
+ const s=state.step_test;
+ el('status').className=held||!online||state.source!=='usb'?'wait':'';
+ el('status').textContent=held?'Standbild':!online?'Letzter Stand':state.source==='usb'?'● Live · USB':state.source==='demo'?'Simulation':'Kein Gerät';
+ el('phase').textContent=({baseline:'Vorlauf',response:'Sprung',postrun:'Nachlauf',complete:'Abgeschlossen',aborted:'Abgebrochen'})[s?.status]||'Vorbereitung';
+ el('mm').textContent=state.mm==null?'–':state.mm+' mm';
+ el('ain').textContent=voltage(state.ain);
+ el('dac').textContent=state.source==='none'?'–':voltage(state.dac);
+ const c=el('tube').getContext('2d');
+ c.clearRect(0,0,216,460);c.fillStyle='#edf7f5';c.fillRect(88,16,108,420);c.strokeStyle='#639b98';c.lineWidth=3;c.strokeRect(88,16,108,420);
+ c.font='21px Segoe UI';c.fillStyle='#264e50';c.textAlign='right';
+ for(const n of [0,1000,2000])c.fillText(n,77,423-.19*n);
+ if(state.mm!=null){c.fillStyle='#f4b545';c.fillRect(96,399-.19*Math.max(0,Math.min(2000,state.mm)),92,34)}
+ paintStep(el('chart'));
+ el('values').textContent=s?'u₀ = '+voltage(s.u0)+'   ·   u₁ = '+voltage(s.u1)+'   ·   t = 0 beim Sprung':'Warten auf den Sprungversuch';
+ el('save').disabled=!s?.samples.length;
+ el('freeze').disabled=false;
+ el('freeze').textContent=held?'Live fortsetzen':'Bild anhalten';
+ el('info').textContent=(held?'Standbild auf diesem Gerät':online?'Nur Anzeige · Anhalten gilt nur für dein Gerät':'Keine Verbindung · Letzte Anzeige')+' · '+state.stamp;
+}
+let latest=null,received=0;
+function receive(msg){
+ const frame=JSON.parse(msg.data);
+ if(frame.step_test)frame.step_test.samples=frame.step_test.samples.map(([t,y,u])=>({t,y,u}));
+ frame.stamp=new Date().toLocaleTimeString('de-DE');
+ received=Date.now();latest=frame;online=true;
+ if(!held){state=frame;draw()}
+}
+el('freeze').onclick=()=>{held=!held;if(!held)state=latest;draw()};
+el('save').onclick=()=>{
+ const image=document.createElement('canvas');image.width=2000;image.height=930;
+ const x=image.getContext('2d');x.scale(2,2);x.fillStyle='white';x.fillRect(0,0,1000,465);x.fillStyle='#153f43';x.font='bold 22px Segoe UI';
+ x.fillText('FTS   RT1 · Rohrpost   /   '+(state.source==='demo'?'Simulation':'Messung')+'   /   '+el('phase').textContent+'   /   '+state.stamp,25,34);
+ x.font='18px Segoe UI';x.fillText('h = '+el('mm').textContent+'     AIN0 = '+el('ain').textContent+'     DAC0 = '+el('dac').textContent,25,68);
+ const plot=document.createElement('canvas');plot.getBoundingClientRect=()=>({width:950});paintStep(plot);x.drawImage(plot,25,82,950,330);
+ x.fillText(el('values').textContent,25,445);
+ const link=document.createElement('a');link.download='RT1_Rohrpost.png';link.href=image.toDataURL();link.click();
+};
+window.addEventListener('resize',draw);
+
+function notice(title,text){
+ el('status').className='wait';el('status').textContent=title;el('info').textContent=text;
+}
+function start(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const channel=params.get('c'),token=params.get('t');
+ if(!/^rohrpost:[A-Za-z0-9_-]{16}$/.test(channel)||!token){
+  notice('Kein Zugang','Scanne den aktuellen QR-Code deiner Lehrkraft. Du kannst dann die Messkurven anhalten und als Bild sichern.');
+  el('values').textContent='Für diesen Versuch ist ein QR-Code erforderlich.';return;
+ }
+ const client=new Ably.Realtime({token,autoConnect:false,logLevel:0});
+ function lost(){
+   online=false;
+   if(state)draw();else notice('Keine Verbindung','Internetverbindung und aktuellen QR-Code prüfen.');
+ }
+ client.connection.on('failed',lost);client.connection.on('disconnected',lost);
+ client.channels.get(channel).subscribe('werte',receive).catch(lost);
+ client.connect();
+ setInterval(()=>{if(received&&online&&Date.now()-received>7000)lost()},1000);
+ setTimeout(()=>{if(!received)notice('Keine Messdaten','Freigabe und Internetverbindung prüfen. Bei abgelaufenem Zugang den neuen QR-Code scannen.')},10000);
+}
+start();
