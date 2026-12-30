@@ -1,3 +1,13 @@
+// Align ticks to round multiples, leaving room above and below the signal.
+function measurementAxis(valid,isH){
+ const min=valid.reduce((a,b)=>Math.min(a,b)),max=valid.reduce((a,b)=>Math.max(a,b));
+ const pad=Math.max(isH?5:0.01,(max-min)*0.08);
+ const a=min-pad,b=max+pad,unit=10**Math.floor(Math.log10((b-a)/5));
+ for(const factor of [1,2,5,10,20]){
+  const tick=factor*unit,first=Math.floor(a/tick+1e-8),last=Math.ceil(b/tick-1e-8);
+  if(last-first<=5)return {lo:first*tick,hi:last*tick,tick,count:last-first};
+ }
+}
 function paintStep(c){
  const w=c.getBoundingClientRect().width;if(!w)return;const d=devicePixelRatio||1;c.width=w*d;c.height=330*d;const x=c.getContext('2d');x.scale(d,d);x.clearRect(0,0,w,330);x.font=(w>700?'bold 14px':'11px')+' Segoe UI';
  const s=state?.step_test;if(!s?.samples?.length){x.fillStyle='#6c8587';x.fillText('Noch keine Messkurve.',20,35);return;}
@@ -11,15 +21,12 @@ function paintStep(c){
    x.fillText(isH?'Höhe fehlt – Kalibrierung prüfen':'Kein Ventilwert',left,(top+bottom)/2,right-left);
    return;
   }
-  let lo=valid.reduce((a,b)=>Math.min(a,b)),hi=valid.reduce((a,b)=>Math.max(a,b));
-  const pad=Math.max(isH?5:.02,(hi-lo)*.18);
-  lo-=pad;hi+=pad;
-  if(isH){lo=Math.floor(lo+1e-8);hi=lo+4*Math.ceil((hi-lo-1e-8)/4);}
+  const {lo,hi,tick:spacing,count}=measurementAxis(valid,isH);
   const py=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
-  for(let j=0;j<=4;j++){
-   const v=lo+(hi-lo)*j/4,y=py(v);
+  for(let j=0;j<=count;j++){
+   const v=lo+spacing*j,y=py(v);
    x.strokeStyle='#e1e9e6';x.setLineDash([]);x.beginPath();x.moveTo(left,y);x.lineTo(right,y);x.stroke();
-   x.fillText(v.toFixed(isH?0:3).replace('.',','),3,y+4,left-6);
+   x.fillText(v.toFixed(isH?0:spacing<0.01?3:2).replace('.',','),3,y+4,left-6);
   }
   x.save();x.beginPath();x.rect(left,top,right-left,bottom-top);x.clip();
   x.strokeStyle=color;x.lineWidth=2;x.beginPath();
